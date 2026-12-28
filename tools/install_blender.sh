@@ -16,10 +16,28 @@ mkdir -p "$CACHE_ROOT"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-URL="https://download.blender.org/release/Blender4.5/blender-$VERSION-linux-x64.tar.xz"
-echo "Downloading $URL"
-curl -fL --retry 3 --retry-delay 2 -o "$TMP/blender.tar.xz" "$URL"
-echo "$SHA256  $TMP/blender.tar.xz" | sha256sum -c -
+URLS=(
+  "https://mirrors.ocf.berkeley.edu/blender/release/Blender4.5/blender-$VERSION-linux-x64.tar.xz"
+  "https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.5/blender-$VERSION-linux-x64.tar.xz"
+  "https://ftp.halifax.rwth-aachen.de/blender/release/Blender4.5/blender-$VERSION-linux-x64.tar.xz"
+)
+
+downloaded=0
+for url in "${URLS[@]}"; do
+  echo "Downloading $url"
+  if curl -fL --retry 2 --retry-delay 2 --connect-timeout 20 -o "$TMP/blender.tar.xz" "$url"; then
+    if echo "$SHA256  $TMP/blender.tar.xz" | sha256sum -c -; then
+      downloaded=1
+      break
+    fi
+  fi
+  rm -f "$TMP/blender.tar.xz"
+done
+
+if [ "$downloaded" -ne 1 ]; then
+  echo "Could not download a verified Blender $VERSION archive from any mirror." >&2
+  exit 1
+fi
 
 rm -rf "$DEST"
 tar -xJf "$TMP/blender.tar.xz" -C "$CACHE_ROOT"

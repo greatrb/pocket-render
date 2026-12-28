@@ -2,7 +2,7 @@
 set -euo pipefail
 
 VERSION="4.5.18"
-SHA256="1109ac2261ee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad"
+SHA256="1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad"
 CACHE_ROOT="$HOME/.cache/pocket-render"
 DEST="$CACHE_ROOT/blender-$VERSION-linux-x64"
 
@@ -18,14 +18,15 @@ trap 'rm -rf "$TMP"' EXIT
 
 URLS=(
   "https://mirrors.ocf.berkeley.edu/blender/release/Blender4.5/blender-$VERSION-linux-x64.tar.xz"
-  "https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.5/blender-$VERSION-linux-x64.tar.xz"
   "https://ftp.halifax.rwth-aachen.de/blender/release/Blender4.5/blender-$VERSION-linux-x64.tar.xz"
+  "https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.5/blender-$VERSION-linux-x64.tar.xz"
 )
 
 downloaded=0
 for url in "${URLS[@]}"; do
   echo "Downloading $url"
-  if curl -fL --retry 2 --retry-delay 2 --connect-timeout 20 -o "$TMP/blender.tar.xz" "$url"; then
+  if curl -fL --retry 2 --retry-delay 2 --connect-timeout 20 --max-time 300 \
+    --speed-limit 100000 --speed-time 30 -o "$TMP/blender.tar.xz" "$url"; then
     if echo "$SHA256  $TMP/blender.tar.xz" | sha256sum -c -; then
       downloaded=1
       break

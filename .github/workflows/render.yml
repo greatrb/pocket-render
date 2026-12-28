@@ -59,7 +59,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pocket-render
-          key: blender-4.5.18-linux-x64
+          key: blender-4.5.18-linux-x64-v2
 
       - name: Install runtime packages
         run: |

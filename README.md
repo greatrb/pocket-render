@@ -17,7 +17,7 @@ The first workflow run may fail at the publish step until these settings exist. 
 
 The gallery is served at:
 
-`https://vindeezies-ai-fromclaude.github.io/pocket-render/`
+`https://greatrb.github.io/pocket-render/`
 
 ## Make a render
 

@@ -1,0 +1,162 @@
+name: Render jobs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "jobs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pocket-render-main
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      has_jobs: ${{ steps.select.outputs.has_jobs }}
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run checks
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Select pending jobs
+        id: select
+        run: python3 tools/select_jobs.py --root .
+
+  render:
+    needs: prepare
+    if: needs.prepare.outputs.has_jobs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pocket-render
+          key: blender-4.5.18-linux-x64
+
+      - name: Install runtime packages
+        run: |
+          packages=""
+          for package in ffmpeg libx11-6 libxxf86vm1 libxfixes3 libxi6 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1 libdbus-1-3; do
+            if ! dpkg -s "$package" >/dev/null 2>&1; then
+              packages="$packages $package"
+            fi
+          done
+          if [ -n "$packages" ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends $packages
+          fi
+
+      - name: Install Blender
+        run: bash tools/install_blender.sh
+
+      - name: Render job
+        run: |
+          "$HOME/.cache/pocket-render/blender-4.5.18-linux-x64/blender" \
+            --background --factory-startup --python-exit-code 1 \
+            --python engine/run_job.py -- \
+            "jobs/${{ matrix.id }}" "out/${{ matrix.id }}" "${{ matrix.input_hash }}"
+
+      - name: Upload render result
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ matrix.id }}
+          path: out/${{ matrix.id }}
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs:
+      - prepare
+      - render
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      (needs.render.result == 'success' || needs.render.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download render artifacts
+        if: needs.render.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: render-*
+          path: artifacts
+
+      - name: Merge render outputs
+        if: needs.render.result == 'success'
+        run: python3 tools/merge_renders.py --root . --artifacts artifacts
+
+      - name: Commit render outputs
+        if: needs.render.result == 'success'
+        run: |
+          git checkout -B main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add renders
+          if git diff --cached --quiet; then
+            echo "No render changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(renders): publish job results"
+          git pull --rebase origin main
+          git push origin main
+
+      - name: Build gallery
+        run: python3 tools/build_gallery.py --root . --out _site
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,34 @@
+{
+  "defaults": {
+    "still": {
+      "width": 960,
+      "height": 540,
+      "samples": 32
+    },
+    "animation": {
+      "width": 480,
+      "height": 270,
+      "samples": 24,
+      "fps": 12
+    }
+  },
+  "limits": {
+    "still": {
+      "width": 1280,
+      "height": 720,
+      "samples": 64
+    },
+    "animation": {
+      "width": 640,
+      "height": 360,
+      "samples": 48,
+      "fps": 24,
+      "frames": 48
+    },
+    "stills": 8,
+    "glb_bytes": 20971520,
+    "glb_triangles_warn": 100000,
+    "output_bytes": 26214400,
+    "source_bytes": 104857600
+  }
+}

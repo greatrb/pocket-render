@@ -1,0 +1,13 @@
+{
+  "title": "Pocket Render Demo",
+  "description": "A floating beveled cube with a cream marker, an orbit ring, and a charcoal plinth. The demo exercises a still, a looping two-second turntable, and a GLB export.",
+  "scene": "scene.py",
+  "stills": [1],
+  "animation": {
+    "start": 1,
+    "end": 24,
+    "fps": 12
+  },
+  "export_glb": true,
+  "revision": 1
+}

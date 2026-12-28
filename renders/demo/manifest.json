@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "demo",
+  "title": "Pocket Render Demo",
+  "description": "A floating beveled cube with a cream marker, an orbit ring, and a charcoal plinth. The demo exercises a still, a looping two-second turntable, and a GLB export.",
+  "input_hash": "2c0261b7afb331ef36f061fd372fca6eec5177173d60fd3cef2d3faad690c39b",
+  "revision": 1,
+  "scene": "scene.py",
+  "blender_version": "4.5.18 LTS",
+  "rendered_at": "2026-12-28T06:14:51Z",
+  "outputs": [
+    {
+      "type": "image",
+      "path": "stills/still-0001.png",
+      "frame": 1,
+      "width": 960,
+      "height": 540,
+      "bytes": 474385
+    },
+    {
+      "type": "video",
+      "path": "animation.mp4",
+      "poster": "poster.png",
+      "frame_start": 1,
+      "frame_end": 24,
+      "frame_count": 24,
+      "fps": 12,
+      "duration": 2.0,
+      "width": 480,
+      "height": 270,
+      "bytes": 58650
+    },
+    {
+      "type": "model",
+      "path": "model.glb",
+      "triangles": 2260,
+      "bytes": 127252
+    }
+  ],
+  "warnings": []
+}

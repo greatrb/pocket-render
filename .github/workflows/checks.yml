@@ -1,0 +1,44 @@
+name: Checks
+
+on:
+  push:
+    paths:
+      - "engine/**"
+      - "tools/**"
+      - "tests/**"
+      - "gallery/**"
+      - "jobs/**"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - "engine/**"
+      - "tools/**"
+      - "tests/**"
+      - "gallery/**"
+      - "jobs/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Python checks
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Check gallery JavaScript syntax
+        run: node --check gallery/app.js
+
+      - name: Build gallery smoke check
+        run: python3 tools/build_gallery.py --root . --out _site

@@ -57,6 +57,8 @@ def collect_jobs(root: Path) -> tuple[list[dict[str, Any]], set[str]]:
         job_id = job_dir.name
         if not JOB_ID_RE.fullmatch(job_id):
             raise GalleryError(f"Invalid render folder name: {job_id!r}")
+        if not (root / "jobs" / job_id / "job.json").is_file():
+            continue
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:

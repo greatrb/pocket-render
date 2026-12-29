@@ -88,7 +88,12 @@ def require_camera(scene: Any) -> None:
 def load_scene(job_dir: Path, job: dict[str, Any]) -> Any:
     scene_path = (job_dir / job["scene"]).resolve()
     if scene_path.suffix.lower() == ".py":
-        runpy.run_path(str(scene_path), run_name="__main__")
+        try:
+            runpy.run_path(str(scene_path), run_name="__main__")
+        except SystemExit as exc:
+            raise JobRunError(
+                "scene.py called sys.exit(); scene scripts must return normally"
+            ) from exc
     else:
         bpy.ops.wm.open_mainfile(filepath=str(scene_path))
     scene = bpy.context.scene
@@ -303,12 +308,9 @@ def run(job_arg: str, out_arg: str, expected_hash: str | None) -> None:
     if not out_dir.is_absolute():
         out_dir = workdir / out_dir
     out_dir = out_dir.resolve()
-    if (
-        not out_dir.is_relative_to(workdir)
-        or out_dir == workdir
-        or out_dir.is_relative_to(job_dir)
-    ):
-        raise SpecError("out_dir must be a workspace folder outside the job folder")
+    out_root = (workdir / "out").resolve()
+    if not out_dir.is_relative_to(out_root) or out_dir == out_root:
+        raise SpecError("out_dir must be a folder inside the workspace out/ directory")
 
     job = normalize_job(job_dir, limits)
     input_hash = compute_input_hash(job_dir)

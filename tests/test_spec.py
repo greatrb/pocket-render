@@ -90,6 +90,8 @@ class SpecTests(unittest.TestCase):
             ("odd resolution", {"settings": {"still": {"width": 961}}}),
             ("too many samples", {"settings": {"still": {"samples": 65}}}),
             ("duplicate stills", {"stills": [1, 1]}),
+            ("still frame too large", {"stills": [1000001]}),
+            ("animation end too large", {"animation": {"start": 1000000, "end": 1000001}}),
             ("bad scene suffix", {"scene": "scene.txt"}),
             ("missing title", {"title": ""}),
         ]
@@ -139,6 +141,20 @@ class SpecTests(unittest.TestCase):
         self.assertIsNone(safe_relative_path("/etc/passwd"))
         self.assertIsNone(safe_relative_path("a\\b"))
         self.assertIsNone(safe_relative_path(""))
+
+    def test_rejects_symlinked_job_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            job_dir = write_job(root, {})
+            link = root / "jobs" / "linked"
+            try:
+                link.symlink_to(job_dir, target_is_directory=True)
+            except OSError:
+                self.skipTest("symlinks are not available in this environment")
+            with self.assertRaises(SpecError):
+                normalize_job(link, LIMITS)
+            with self.assertRaises(SpecError):
+                find_pending_jobs(root, LIMITS)
 
 
 if __name__ == "__main__":

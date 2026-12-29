@@ -72,7 +72,9 @@ def merge(root: Path, artifacts_dir: Path) -> list[str]:
         raise SpecError(f"Artifacts directory not found: {artifacts_dir}")
 
     artifact_dirs = sorted(
-        path for path in artifacts_dir.iterdir() if path.is_dir()
+        path
+        for path in artifacts_dir.iterdir()
+        if path.is_dir() and not path.name.startswith(".")
     )
     if not artifact_dirs:
         raise SpecError("No render artifacts were downloaded")

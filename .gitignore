@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
-_site/
-artifacts/
-out/
+/_site/
+/artifacts/
+/out/
+renders/.*/

@@ -86,6 +86,7 @@ def load_limits(root: Path) -> dict[str, Any]:
                 )
     for key in (
         "stills",
+        "frame_max",
         "glb_bytes",
         "glb_triangles_warn",
         "output_bytes",
@@ -167,10 +168,13 @@ def _scan_job_files(job_dir: Path, limits: dict[str, Any]) -> list[Path]:
 def normalize_job(job_dir: Path, limits: dict[str, Any]) -> dict[str, Any]:
     """Validate jobs/<id>/job.json and return a normalized job description."""
 
-    job_dir = Path(job_dir).resolve()
+    job_path = Path(job_dir)
+    if job_path.is_symlink():
+        raise SpecError(f"Job {job_path.name} must be a regular folder, not a symlink")
+    job_id = job_path.name
+    job_dir = job_path.resolve()
     if not job_dir.is_dir():
         raise SpecError(f"Job folder does not exist: {job_dir}")
-    job_id = job_dir.name
     if not JOB_ID_RE.fullmatch(job_id):
         raise SpecError(
             f"Invalid job id {job_id!r}; use lowercase letters, digits and hyphens "
@@ -206,10 +210,15 @@ def normalize_job(job_dir: Path, limits: dict[str, Any]) -> dict[str, Any]:
     scene = raw.get("scene")
     if not isinstance(scene, str) or not scene.strip():
         raise SpecError("job.json scene must be a non-empty relative path")
+    if "\\" in scene or "\x00" in scene:
+        raise SpecError("job.json scene must use forward slashes")
     scene_rel = Path(scene)
-    if scene_rel.is_absolute() or ".." in scene_rel.parts:
+    if scene_rel.is_absolute() or any(part in ("", ".", "..") for part in scene_rel.parts):
         raise SpecError("job.json scene must stay inside the job folder")
-    scene_path = (job_dir / scene_rel).resolve()
+    raw_scene_path = job_dir / scene_rel
+    if raw_scene_path.is_symlink():
+        raise SpecError("job.json scene must be a regular file, not a symlink")
+    scene_path = raw_scene_path.resolve()
     if not scene_path.is_relative_to(job_dir):
         raise SpecError("job.json scene must stay inside the job folder")
     if not scene_path.is_file():
@@ -217,6 +226,7 @@ def normalize_job(job_dir: Path, limits: dict[str, Any]) -> dict[str, Any]:
     if scene_path.suffix.lower() not in SCENE_SUFFIXES:
         raise SpecError("job.json scene must be a .py or .blend file")
 
+    frame_max = limits["limits"]["frame_max"]
     stills_raw = raw.get("stills", [])
     if not isinstance(stills_raw, list):
         raise SpecError("job.json stills must be an array of frame numbers")
@@ -226,7 +236,7 @@ def normalize_job(job_dir: Path, limits: dict[str, Any]) -> dict[str, Any]:
         )
     stills: list[int] = []
     for index, value in enumerate(stills_raw):
-        frame = _int_value(value, f"stills[{index}]", 1)
+        frame = _int_value(value, f"stills[{index}]", 1, frame_max)
         if frame in stills:
             raise SpecError(f"job.json stills contains duplicate frame {frame}")
         stills.append(frame)
@@ -239,8 +249,8 @@ def normalize_job(job_dir: Path, limits: dict[str, Any]) -> dict[str, Any]:
     if animation_raw is not None:
         animation_obj = _require_dict(animation_raw, "animation")
         _unknown_keys(animation_obj, ANIMATION_KEYS, "animation")
-        start = _int_value(animation_obj.get("start", 1), "animation.start", 1)
-        end = _int_value(animation_obj.get("end", 24), "animation.end", 1)
+        start = _int_value(animation_obj.get("start", 1), "animation.start", 1, frame_max)
+        end = _int_value(animation_obj.get("end", 24), "animation.end", 1, frame_max)
         if end <= start:
             raise SpecError("animation.end must be greater than animation.start")
         frame_count = end - start + 1
@@ -297,7 +307,10 @@ def normalize_job(job_dir: Path, limits: dict[str, Any]) -> dict[str, Any]:
 def compute_input_hash(job_dir: Path) -> str:
     """Hash every regular file in a job folder, including relative paths."""
 
-    job_dir = Path(job_dir).resolve()
+    job_path = Path(job_dir)
+    if job_path.is_symlink():
+        raise SpecError(f"Job {job_path.name} must be a regular folder, not a symlink")
+    job_dir = job_path.resolve()
     if not job_dir.is_dir():
         raise SpecError(f"Job folder does not exist: {job_dir}")
 
@@ -390,10 +403,16 @@ def discover_jobs(root: Path, limits: dict[str, Any]) -> list[dict[str, Any]]:
     """Validate and return every jobs/<id> folder in sorted id order."""
 
     jobs_dir = Path(root) / "jobs"
+    if jobs_dir.is_symlink():
+        raise SpecError("jobs/ must be a regular folder, not a symlink")
     if not jobs_dir.is_dir():
         return []
     jobs: list[dict[str, Any]] = []
     for child in sorted(jobs_dir.iterdir(), key=lambda path: path.name):
+        if child.is_symlink():
+            raise SpecError(
+                f"jobs/{child.name} is a symlink; use a regular job folder"
+            )
         if not child.is_dir() or child.name.startswith((".", "_")):
             continue
         if not (child / "job.json").is_file():

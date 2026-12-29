@@ -131,18 +131,22 @@ jobs:
         if: needs.render.result == 'success'
         run: python3 tools/merge_renders.py --root . --artifacts artifacts
 
+      - name: Prune deleted job renders
+        run: python3 tools/prune_renders.py --root .
+
       - name: Commit render outputs
-        if: needs.render.result == 'success'
         run: |
           git checkout -B main
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add renders
+          if [ -d renders ]; then
+            git add -A -- renders
+          fi
           if git diff --cached --quiet; then
             echo "No render changes to commit."
             exit 0
           fi
-          git commit -m "chore(renders): publish job results"
+          git commit -m "chore(renders): update published renders"
           git pull --rebase origin main
           git push origin main
 

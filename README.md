@@ -90,6 +90,7 @@ Defaults and caps live in `engine/limits.json`.
 | Triangle warning | — | 100,000 triangles |
 | Output per job | — | 25 MB |
 | Source job folder | — | 100 MB |
+| Frame numbers | — | 1,000,000 |
 | Workflow render timeout | — | 20 minutes |
 
 Rendering is **Cycles on CPU** because GitHub-hosted runners have no GPU; EEVEE and GPU rendering are not supported. Animations are encoded as opaque H.264 MP4 with `faststart`; stills can keep a transparent background.
@@ -103,7 +104,9 @@ Each workflow run:
 1. Validates every job and runs the Python checks in `tests/`.
 2. Renders changed jobs on separate runners, at most two at a time.
 3. Merges their artifacts into `renders/<job-id>/` and commits once.
-4. Builds `_site/` and deploys it to GitHub Pages.
+4. Removes renders for deleted jobs and builds `_site/`, then deploys it to GitHub Pages.
+
+Deleting a `jobs/<id>/` folder removes its render from the gallery the next time the workflow runs (push a change under `jobs/` or run **Render jobs** manually). A separate **Checks** workflow runs the Python tests, a JavaScript syntax check and a gallery build on pushes and pull requests that touch code, tools, tests, gallery or jobs.
 
 If any render fails, nothing from that run is committed or deployed. Fix the job, change its files (or bump `revision`), and push again. The gallery loads images lazily, video metadata on demand, and its vendored model-viewer only when **Load 3D preview** is tapped. Every gallery URL is relative, so the site works at any address.
 
@@ -111,7 +114,7 @@ If any render fails, nothing from that run is committed or deployed. Fix the job
 
 - `jobs/` — job definitions and scene sources; `jobs/demo/` is the smoke test.
 - `engine/` — job validation, limits, and the Blender-side runner.
-- `tools/` — job selection, artifact merging, gallery building, Blender install.
+- `tools/` — job selection, artifact merging, render pruning, gallery building, Blender install.
 - `gallery/` — static gallery source and vendored model-viewer.
 - `renders/` — committed render results and manifests.
 - `tests/` — Python checks run before every render workflow.

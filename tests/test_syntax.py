@@ -12,6 +12,7 @@ PYTHON_FILES = [
     "tools/select_jobs.py",
     "tools/merge_renders.py",
     "tools/build_gallery.py",
+    "tools/prune_renders.py",
     "jobs/demo/scene.py",
 ]
 

@@ -26,6 +26,7 @@
       "frames": 48
     },
     "stills": 8,
+    "frame_max": 1000000,
     "glb_bytes": 20971520,
     "glb_triangles_warn": 100000,
     "output_bytes": 26214400,

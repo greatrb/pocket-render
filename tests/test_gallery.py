@@ -7,6 +7,7 @@ from pathlib import Path
 
 from tools.build_gallery import GalleryError, build, collect_jobs
 from tools.merge_renders import merge
+from tools.prune_renders import prune
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,6 +52,12 @@ def make_manifest(input_hash: str = "a" * 64) -> dict:
     }
 
 
+def write_job_marker(root: Path, job_id: str = "demo") -> None:
+    job_dir = root / "jobs" / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    (job_dir / "job.json").write_text("{}", encoding="utf-8")
+
+
 def write_render(base: Path, manifest: dict) -> None:
     (base / "stills").mkdir(parents=True, exist_ok=True)
     (base / "stills" / "still-0001.png").write_bytes(b"png")
@@ -64,6 +71,7 @@ class GalleryTests(unittest.TestCase):
     def test_collect_and_build_gallery(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            write_job_marker(root)
             write_render(root / "renders" / "demo", make_manifest())
             gallery = root / "gallery"
             gallery.mkdir()
@@ -100,10 +108,37 @@ class GalleryTests(unittest.TestCase):
     def test_missing_output_fails_build(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            write_job_marker(root)
             write_render(root / "renders" / "demo", make_manifest())
             (root / "renders" / "demo" / "model.glb").unlink()
             with self.assertRaises(GalleryError):
                 collect_jobs(root)
+
+    def test_render_for_deleted_job_is_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = make_manifest()
+            manifest["id"] = "orphan"
+            write_render(root / "renders" / "orphan", manifest)
+            jobs, files = collect_jobs(root)
+            self.assertEqual(jobs, [])
+            self.assertEqual(files, set())
+
+    def test_prune_removes_deleted_jobs_and_stale_temp_folders(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            write_job_marker(root)
+            write_render(root / "renders" / "demo", make_manifest())
+            orphan_manifest = make_manifest()
+            orphan_manifest["id"] = "orphan"
+            write_render(root / "renders" / "orphan", orphan_manifest)
+            stale = root / "renders" / ".demo.old"
+            stale.mkdir()
+
+            self.assertEqual(prune(root), ["orphan"])
+            self.assertTrue((root / "renders" / "demo" / "manifest.json").is_file())
+            self.assertFalse((root / "renders" / "orphan").exists())
+            self.assertFalse(stale.exists())
 
     def test_merge_replaces_old_render(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -119,6 +154,14 @@ class GalleryTests(unittest.TestCase):
             self.assertFalse((old / "old.txt").exists())
             self.assertTrue((old / "model.glb").is_file())
             self.assertTrue((old / "manifest.json").is_file())
+
+    def test_merge_ignores_stray_hidden_folders(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            artifact = root / "artifacts" / "render-demo"
+            write_render(artifact, make_manifest())
+            (root / "artifacts" / ".partial").mkdir()
+            self.assertEqual(merge(root, root / "artifacts"), ["demo"])
 
     def test_merge_rejects_bad_artifact_name(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
